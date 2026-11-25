@@ -710,6 +710,7 @@ achieved and links to tutorials on the web if available
 
 106) It should be possible to draw his own image when creating an exercise
 
+
 107)Übersetungsaufgaben
 
 108) When creating an exercise, it should be possible for the creator of the exercise to draw an image himself.
@@ -720,6 +721,17 @@ drawing capabilites of the Whiteboard you already programmed should be present. 
 there should be a save and cancel button. The save button should save the picture in the whiteboard ".json"-format and 
 also in a ".png" format to the mongodb database. Cancel should make the editor invisible and restore the previous OImageChooserAndDisplayer
 
+109)
+On my backend server, I want to set up an email autoresponder.
+Periodically, it should read the emails from my Gmail account. The GMAIL API key should already be saved somewhere on my
+backend server ! It was also used with the Email verification functionality when someone signs up to my quiz.
+The email autoresponder should take the file "InstructionsToRespondToMail.txt" into account when responding.
+The email autoresponder should ask a paid model from my OpenCode Go subscription via an endpoint (I can store the OpenCode API key somewhere on my backend
+server and on my local machine for testing, just tell me where I need to store it) what to respond taking into account the file "InstructionsToRespondToMail.txt".
+The model should return the message that can be sent then via mail to my client.
+I don't know whether it would have an advantage to install OpenCode on my VPS remote production backend server.
+Nor do I know what to configure, so that you can read my mail from GMAIL and also get access to my Google Calender. (Just tell me)
+And please restore the old Email verification functionality with GMAIL when someone signs up to my quiz.
 
 1000)4-Stunden-Lernpaket-Mit-Bonus:   
 4*(30+5) Euro für 4*60min falls du dein Ziel (z.B. Bestehen der Klausur) erreichst und 4*(30-5) Euro, falls du dein Ziel verfehlst

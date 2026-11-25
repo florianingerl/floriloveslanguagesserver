@@ -126,17 +126,17 @@ export const updateUser = async (
           res.status(400).json({ message: "This email address is already in use." });
           return;
         }
-        const verifizierung = erstelleVerifizierung();
         aktualisierung.email = neueEmail;
-        aktualisierung.emailVerified = false;
-        aktualisierung.verificationCodeHash = verifizierung.hash;
-        aktualisierung.verificationExpiresAt = verifizierung.ablauf;
-        const mail = verifizierungsEmail(
-          existierenderBenutzer.name,
-          verifizierung.code,
-          frontendBestaetigungslink(neueEmail)
-        );
         if (mailConfigured()) {
+          const verifizierung = erstelleVerifizierung();
+          aktualisierung.emailVerified = false;
+          aktualisierung.verificationCodeHash = verifizierung.hash;
+          aktualisierung.verificationExpiresAt = verifizierung.ablauf;
+          const mail = verifizierungsEmail(
+            existierenderBenutzer.name,
+            verifizierung.code,
+            frontendBestaetigungslink(neueEmail)
+          );
           try {
             await sendMail(neueEmail, mail.betreff, mail.text);
           } catch {

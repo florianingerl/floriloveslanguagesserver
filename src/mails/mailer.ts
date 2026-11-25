@@ -1,14 +1,18 @@
+import "../config/env";
 import { gmailKonfiguriert, sendeMail as sendMailWithGmail } from "./gmail";
 import { resendConfigured, sendMailWithResend } from "./resend";
 
-// The app can send verification mail through Resend (preferred, because it
-// needs only an API key) or through the existing Gmail API integration.
-// The Gmail path is kept as a fallback so an existing setup keeps working.
 export type MailProvider = "resend" | "gmail";
 
 export function activeMailProvider(): MailProvider | null {
-  if (resendConfigured()) return "resend";
+  const preference = (
+    process.env.MAIL_VERIFICATION_PROVIDER || "gmail"
+  ).toLowerCase();
+
+  if (preference === "gmail" && gmailKonfiguriert()) return "gmail";
+  if (preference === "resend" && resendConfigured()) return "resend";
   if (gmailKonfiguriert()) return "gmail";
+  if (resendConfigured()) return "resend";
   return null;
 }
 

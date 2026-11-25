@@ -10,6 +10,10 @@ import initDB from "./src/helpers/initDB";
 import { attachThreeInARow } from "./src/threeInARow/socket";
 import { attachBookCollaboration } from "./src/bookCollaboration/socket";
 import { attachWhiteboard } from "./src/whiteboard/socket";
+import {
+  starteMailResponder,
+  stoppeMailResponder,
+} from "./src/mails/mailResponder";
 import { Request, Response} from "express";
 
 console.log("Testing whether we can connect to the MONGO DB database");
@@ -77,4 +81,10 @@ httpServer.listen(PORT, async () => {
   // await testDB();
   // await initDB();
   console.log(`Server is running on port ${PORT}`);
+  starteMailResponder();
+});
+
+process.once("SIGTERM", () => {
+  stoppeMailResponder();
+  process.exit(0);
 });

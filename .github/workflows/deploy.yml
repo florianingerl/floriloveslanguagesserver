@@ -22,10 +22,12 @@ jobs:
             echo "Pulling latest changes..."
             git fetch --all
             git reset --hard origin/main
+            dos2unix /etc/floriloveslanguagesserver/.env.production 2>&1 || sed -i 's/\r$//' /etc/floriloveslanguagesserver/.env.production
+            chown appdeploy:appdeploy /etc/floriloveslanguagesserver/.env.production
+            chmod 600 /etc/floriloveslanguagesserver/.env.production
             cp /etc/floriloveslanguagesserver/.env.production /var/www/floriloveslanguagesserver/.env.production
-            chown root:root /var/www/floriloveslanguagesserver/.env.production
+            chown appdeploy:appdeploy /var/www/floriloveslanguagesserver/.env.production
             chmod 600 /var/www/floriloveslanguagesserver/.env.production
-            dos2unix /var/www/floriloveslanguagesserver/.env.production 2>&1 || sed -i 's/\r$//' /var/www/floriloveslanguagesserver/.env.production
             echo "Restarting service..."
             systemctl restart floriloveslanguagesserver
             echo "Deployment complete. Service status:"
