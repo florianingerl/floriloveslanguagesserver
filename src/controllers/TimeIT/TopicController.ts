@@ -1,11 +1,12 @@
 import { Response } from "express";
 import { Types } from "mongoose";
-import { Quiz, Topic } from "../../models/LanguageLearningModel";
+import { Exercise, Quiz, Topic } from "../../models/LanguageLearningModel";
 import { AuthenticatedRequest } from "./AuthController";
 import {
   besitzer as besitzerVon,
   besitzerId,
   besitzPruefen,
+  besitzPruefenAlleMitAdmin,
 } from "../../helpers/ownership";
 
 // Eine quiz-Angabe ist entweder eine 24-stellige Mongo-Id oder das Fach eines
@@ -143,6 +144,25 @@ export const updateTopic = async (
   }
 };
 
+export function topicUnterbaumIds(
+  themen: Array<{ _id: unknown; parentId?: unknown }>,
+  startId: unknown
+): string[] {
+  const ids: string[] = [];
+  const besuch = (id: string): void => {
+    if (ids.includes(id)) return;
+    ids.push(id);
+    themen
+      .filter((them) => {
+        if (!them._id || !them.parentId) return false;
+        return String(them.parentId) === id;
+      })
+      .forEach((them) => besuch(String(them._id)));
+  };
+  besuch(String(startId));
+  return ids;
+}
+
 export const deleteTopic = async (
   req: AuthenticatedRequest,
   res: Response
@@ -153,12 +173,24 @@ export const deleteTopic = async (
       res.status(404).json({ message: "Topic not found" });
       return;
     }
-    if (!besitzPruefen(req, res, vorhanden.user, "topic")) {
+
+    const alleThemen = await Topic.find({}, { _id: 1, parentId: 1 });
+    const themaIds = topicUnterbaumIds(alleThemen, vorhanden._id);
+    const filter = { topic: { $in: themaIds } };
+    const aufgaben = await Exercise.find(filter).select("user");
+    const alleBesitzer = [vorhanden.user, ...aufgaben.map((aufgabe) => aufgabe.user)];
+
+    if (!(await besitzPruefenAlleMitAdmin(req, res, alleBesitzer, "topic"))) {
       return;
     }
 
-    await Topic.findByIdAndDelete(req.params.id);
-    res.json({ message: "Topic deleted" });
+    const geloeschteAufgaben = await Exercise.deleteMany(filter);
+    await Topic.deleteMany({ _id: { $in: themaIds } });
+    res.json({
+      message: "Topic deleted",
+      deletedTopics: themaIds.length,
+      deletedExercises: geloeschteAufgaben.deletedCount,
+    });
   } catch (error) {
     if (error instanceof Error) {
       res.status(400).json({ message: error.message });

@@ -4,8 +4,10 @@
 // Ausfuehren mit: npm run test:ownership
 import assert from "assert";
 import { AuthenticatedRequest } from "../controllers/TimeIT/AuthController";
+import { topicUnterbaumIds } from "../controllers/TimeIT/TopicController";
 import {
   ADMIN_E_MAIL,
+  darfAlleBearbeiten,
   darfBearbeiten,
   istAdminEMail,
 } from "./ownership";
@@ -82,7 +84,53 @@ async function testsAusfuehren(): Promise<void> {
     false
   );
 
+  assert.strictEqual(
+    await darfAlleBearbeiten(
+      anfrage(BESITZERIN_ID),
+      [BESITZERIN_ID, BESITZERIN_ID],
+      async () => "other@example.com"
+    ),
+    true
+  );
+  assert.strictEqual(
+    await darfAlleBearbeiten(
+      anfrage(BESITZERIN_ID),
+      [BESITZERIN_ID, FREMDE_ID],
+      async () => "other@example.com"
+    ),
+    false
+  );
+  assert.strictEqual(
+    await darfAlleBearbeiten(anfrage(BESITZERIN_ID), [], async () => undefined),
+    true
+  );
+  assert.strictEqual(
+    await darfAlleBearbeiten(
+      anfrage(FREMDE_ID),
+      [BESITZERIN_ID, FREMDE_ID],
+      async () => "  IMELFlorianingerl@Gmail.com "
+    ),
+    true
+  );
+
+  const themen = [
+    { _id: "t1", parentId: undefined },
+    { _id: "t2", parentId: "t1" },
+    { _id: "t3", parentId: "t2" },
+    { _id: "t4", parentId: "t1" },
+    { _id: "t5", parentId: "x" },
+  ];
+  assert.deepStrictEqual(topicUnterbaumIds(themen, "t1"), [
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+  ]);
+  assert.deepStrictEqual(topicUnterbaumIds(themen, "t2"), ["t2", "t3"]);
+  assert.deepStrictEqual(topicUnterbaumIds(themen, "t5"), ["t5"]);
+
   console.log("ownership tests passed");
+  process.exit(0);
 }
 
 testsAusfuehren().catch((error) => {

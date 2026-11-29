@@ -86,6 +86,38 @@ export async function besitzPruefenMitAdmin(
   return false;
 }
 
+export async function darfAlleBearbeiten(
+  req: AuthenticatedRequest,
+  besitzer: unknown[],
+  ladeEmail: () => Promise<string | null | undefined>
+): Promise<boolean> {
+  if (istAdminEMail(await ladeEmail())) return true;
+  const id = benutzerId(req);
+  if (!id) return false;
+  return besitzer.every((einBesitzer) =>
+    gehoertDemBenutzer(einBesitzer, id)
+  );
+}
+
+export async function besitzPruefenAlleMitAdmin(
+  req: AuthenticatedRequest,
+  res: Response,
+  besitzer: unknown[],
+  art: string
+): Promise<boolean> {
+  const erlaubt = await darfAlleBearbeiten(req, besitzer, async () => {
+    if (!req.user?.id) return undefined;
+    const benutzer = await User.findById(req.user.id).select("email");
+    return benutzer?.email;
+  });
+  if (erlaubt) return true;
+
+  res.status(403).json({
+    message: `This ${art} or one of its exercises belongs to someone else, so you can't delete it.`,
+  });
+  return false;
+}
+
 // Der Besitzer, der gespeichert wird: der vorhandene bleibt, ein Dokument ohne
 // Besitzer wird dem aufrufenden Benutzer zugeschrieben.
 export function besitzer(
