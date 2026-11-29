@@ -38,6 +38,7 @@
     "test:exportfacilebody": "ts-node src/helpers/exportFacileBody.test.ts",
     "test:ownership": "ts-node src/helpers/ownership.test.ts",
     "test:programming": "ts-node src/helpers/programmingRunner.test.ts",
+    "test:correctorder": "ts-node src/helpers/correctOrderValidation.test.ts",
     "test:verification": "ts-node src/mails/verification.test.ts",
     "test:mailer": "ts-node src/mails/mailer.test.ts",
     "test:mailresponder": "ts-node src/mails/mailResponder.test.ts",

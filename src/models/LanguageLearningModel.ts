@@ -136,6 +136,7 @@ export interface IExercise extends IBaseModel {
   guessedSentences?: ITwoPartSentences[];
   // word order
   wordorder?: IWordOrderSentence;
+  correctOrderSentences?: string[];
   // programming
   programminglanguage?: string;
   function?: string;
@@ -323,7 +324,7 @@ const TopicSchema : Schema = new Schema({
 const ExerciseSchema: Schema = new Schema({
   quiz: { type: Types.ObjectId, ref: "Quiz", required: true, index: true },
   subject: { type: String, required: false, index: true },
-  type: { type: String, required: true, enum: ["gapText", "multipleChoice", "matching", "wordOrder", "programming"] },
+  type: { type: String, required: true, enum: ["gapText", "multipleChoice", "matching", "wordOrder", "programming", "correctOrder"] },
   imageUrl: { type: String, required: true },
   imageJsonUrl: { type: String, required: false },
   // Ein Absatz kann auch ohne Topic gespeichert werden (z.B. die Aufgabe eines
@@ -345,6 +346,7 @@ const ExerciseSchema: Schema = new Schema({
   guessedSentences: { type: [TwoPartSentencesSchema], required: false },
   // word order: der Satz, den der Benutzer rekonstruieren muss.
   wordorder: { type: WordOrderSentenceSchema, required: false },
+  correctOrderSentences: { type: [String], required: false },
   // programming: language, solution/signature and test cases.
   programminglanguage: {
     type: String,

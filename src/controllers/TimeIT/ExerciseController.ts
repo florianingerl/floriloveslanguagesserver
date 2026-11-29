@@ -1,6 +1,6 @@
 import { Response } from "express";
 import { Types } from "mongoose";
-import { Exercise, Quiz } from "../../models/LanguageLearningModel";
+import { Exercise, IExercise, Quiz } from "../../models/LanguageLearningModel";
 import { AuthenticatedRequest } from "./AuthController";
 import {
   besitzer as besitzerVon,
@@ -8,6 +8,7 @@ import {
   besitzPruefenMitAdmin,
 } from "../../helpers/ownership";
 import { runProgrammingExercise } from "../../helpers/programmingRunner";
+import { validateCorrectOrderSentences } from "../../helpers/correctOrderValidation";
 
 // Eine quiz-Angabe kann eine 24-stellige Mongo-Id sein (neu) oder das Fach
 // eines Website-Quizzes (alt, z.B. "deutsch"). Aus dem Fach wird die Id des
@@ -24,18 +25,72 @@ async function quizIdAus(wert: unknown): Promise<Types.ObjectId> {
   return new Types.ObjectId(String(quiz._id));
 }
 
+type PrepareResult =
+  | { ok: true; daten: Record<string, unknown> }
+  | { ok: false; message: string };
+
+function correctOrderBeimAnlegen(
+  daten: Record<string, unknown>,
+): PrepareResult {
+  const vorbereitet = { ...daten };
+  if (vorbereitet.type !== "correctOrder") {
+    delete vorbereitet.correctOrderSentences;
+    return { ok: true, daten: vorbereitet };
+  }
+  const validierung = validateCorrectOrderSentences(
+    vorbereitet.correctOrderSentences,
+  );
+  if (!validierung.ok) return validierung;
+  vorbereitet.correctOrderSentences = validierung.value;
+  return { ok: true, daten: vorbereitet };
+}
+
+function correctOrderBeimAendern(
+  daten: Record<string, unknown>,
+  vorhanden: IExercise,
+): PrepareResult {
+  const vorbereitet = { ...daten };
+  const effektiverTyp = vorbereitet.type ?? vorhanden.type;
+  if (effektiverTyp === "correctOrder") {
+    const roh =
+      vorbereitet.correctOrderSentences !== undefined
+        ? vorbereitet.correctOrderSentences
+        : vorhanden.correctOrderSentences;
+    const validierung = validateCorrectOrderSentences(roh);
+    if (!validierung.ok) return validierung;
+    vorbereitet.correctOrderSentences = validierung.value;
+    return { ok: true, daten: vorbereitet };
+  }
+  if (vorhanden.type === "correctOrder" || "correctOrderSentences" in vorbereitet) {
+    delete vorbereitet.correctOrderSentences;
+    vorbereitet.$unset = {
+      ...((vorbereitet.$unset as Record<string, unknown>) ?? {}),
+      correctOrderSentences: "",
+    };
+  }
+  return { ok: true, daten: vorbereitet };
+}
+
 // controllers/userController.js
 export const createExercise = async (
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> => {
   try {
-    const quizId = await quizIdAus(req.body.quiz);
+    const vorbereitet = correctOrderBeimAnlegen({
+      ...(req.body as Record<string, unknown>),
+    });
+    if (!vorbereitet.ok) {
+      res.status(400).json({ message: vorbereitet.message });
+      return;
+    }
+    const daten = vorbereitet.daten;
+    const quizId = await quizIdAus(daten.quiz);
     const quiz = await Quiz.findById(quizId);
     const exercise = await Exercise.create({
-      ...req.body,
+      ...daten,
       quiz: quizId,
-      subject: req.body.subject ?? quiz?.subject,
+      subject: daten.subject ?? quiz?.subject,
       // Der Besitzer kommt immer aus dem Token, nie aus dem Request-Body.
       user: besitzerId(req),
     });
@@ -121,7 +176,15 @@ export const updateExercise = async (
       return;
     }
 
-    const daten: Record<string, unknown> = { ...req.body };
+    const vorbereitet = correctOrderBeimAendern(
+      { ...(req.body as Record<string, unknown>) },
+      vorhanden,
+    );
+    if (!vorbereitet.ok) {
+      res.status(400).json({ message: vorbereitet.message });
+      return;
+    }
+    const daten = vorbereitet.daten;
     if (daten.quiz !== undefined) daten.quiz = await quizIdAus(daten.quiz);
 
     const exercise = await Exercise.findByIdAndUpdate(
