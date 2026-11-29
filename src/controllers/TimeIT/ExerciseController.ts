@@ -1,6 +1,6 @@
 import { Response } from "express";
 import { Types } from "mongoose";
-import { Exercise, IExercise, Quiz } from "../../models/LanguageLearningModel";
+import { Exercise, ExerciseScore, IExercise, Quiz } from "../../models/LanguageLearningModel";
 import { AuthenticatedRequest } from "./AuthController";
 import {
   besitzer as besitzerVon,
@@ -9,6 +9,10 @@ import {
 } from "../../helpers/ownership";
 import { runProgrammingExercise } from "../../helpers/programmingRunner";
 import { validateCorrectOrderSentences } from "../../helpers/correctOrderValidation";
+import {
+  exerciseScoreResponse,
+  pruefeScoreEingabe,
+} from "../../helpers/exerciseScore";
 
 // Eine quiz-Angabe kann eine 24-stellige Mongo-Id sein (neu) oder das Fach
 // eines Website-Quizzes (alt, z.B. "deutsch"). Aus dem Fach wird die Id des
@@ -28,6 +32,35 @@ async function quizIdAus(wert: unknown): Promise<Types.ObjectId> {
 type PrepareResult =
   | { ok: true; daten: Record<string, unknown> }
   | { ok: false; message: string };
+
+function istExerciseId(wert: unknown): wert is string {
+  return typeof wert === "string" && /^[0-9a-fA-F]{24}$/.test(wert);
+}
+
+function istDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === 11000
+  );
+}
+
+function ohneScoreZaehler(
+  daten: Record<string, unknown>
+): Record<string, unknown> {
+  const bereinigt = { ...daten };
+  delete bereinigt.tried;
+  delete bereinigt.correctlySolved;
+  return bereinigt;
+}
+
+function scoreInkrement(correct: boolean): {
+  tried: number;
+  correctlySolved?: number;
+} {
+  return correct ? { tried: 1, correctlySolved: 1 } : { tried: 1 };
+}
 
 function correctOrderBeimAnlegen(
   daten: Record<string, unknown>,
@@ -77,9 +110,9 @@ export const createExercise = async (
   res: Response
 ): Promise<void> => {
   try {
-    const vorbereitet = correctOrderBeimAnlegen({
-      ...(req.body as Record<string, unknown>),
-    });
+    const vorbereitet = correctOrderBeimAnlegen(
+      ohneScoreZaehler({ ...(req.body as Record<string, unknown>) })
+    );
     if (!vorbereitet.ok) {
       res.status(400).json({ message: vorbereitet.message });
       return;
@@ -161,6 +194,135 @@ export const getExerciseById = async (
   }
 };
 
+export const getExerciseScore = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const id = req.params.id;
+    if (!istExerciseId(id)) {
+      res.status(400).json({ message: "Invalid exercise id" });
+      return;
+    }
+    const objectId = new Types.ObjectId(id);
+    const exercise = await Exercise.findById(objectId)
+      .select("tried correctlySolved")
+      .lean();
+    if (!exercise) {
+      res.status(404).json({ message: "Exercise not found" });
+      return;
+    }
+
+    let userTried = 0;
+    let userCorrectlySolved = 0;
+    const userId = req.user?.id;
+    if (userId && istExerciseId(userId)) {
+      const score = await ExerciseScore.findOne({
+        user: new Types.ObjectId(userId),
+        exercise: objectId,
+      })
+        .select("tried correctlySolved")
+        .lean();
+      if (score) {
+        userTried = score.tried ?? 0;
+        userCorrectlySolved = score.correctlySolved ?? 0;
+      }
+    }
+
+    res.json(
+      exerciseScoreResponse(
+        exercise.tried,
+        exercise.correctlySolved,
+        userTried,
+        userCorrectlySolved
+      )
+    );
+  } catch (error) {
+    if (error instanceof Error) {
+      res.status(400).json({ message: error.message });
+    } else {
+      res.status(400).json({ message: "An unknown error occurred" });
+    }
+  }
+};
+
+export const recordExerciseScore = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const id = req.params.id;
+    if (!istExerciseId(id)) {
+      res.status(400).json({ message: "Invalid exercise id" });
+      return;
+    }
+    const eingabe = pruefeScoreEingabe(req.body);
+    if (!eingabe.ok) {
+      res.status(400).json({ message: eingabe.message });
+      return;
+    }
+
+    const objectId = new Types.ObjectId(id);
+    const inkrement = scoreInkrement(eingabe.value);
+    const exercise = await Exercise.findOneAndUpdate(
+      { _id: objectId },
+      { $inc: inkrement },
+      { new: true }
+    )
+      .select("tried correctlySolved")
+      .lean();
+    if (!exercise) {
+      res.status(404).json({ message: "Exercise not found" });
+      return;
+    }
+
+    let userTried = 0;
+    let userCorrectlySolved = 0;
+    const userId = req.user?.id;
+    if (userId && istExerciseId(userId)) {
+      const userObjectId = new Types.ObjectId(userId);
+      const filter = { user: userObjectId, exercise: objectId };
+      let score: { tried?: number; correctlySolved?: number } | null = null;
+      try {
+        score = await ExerciseScore.findOneAndUpdate(
+          filter,
+          { $setOnInsert: filter, $inc: inkrement },
+          { new: true, upsert: true }
+        )
+          .select("tried correctlySolved")
+          .lean();
+      } catch (error) {
+        if (!istDuplicateKeyError(error)) throw error;
+        score = await ExerciseScore.findOneAndUpdate(
+          filter,
+          { $inc: inkrement },
+          { new: true }
+        )
+          .select("tried correctlySolved")
+          .lean();
+      }
+      if (score) {
+        userTried = score.tried ?? 0;
+        userCorrectlySolved = score.correctlySolved ?? 0;
+      }
+    }
+
+    res.json(
+      exerciseScoreResponse(
+        exercise.tried,
+        exercise.correctlySolved,
+        userTried,
+        userCorrectlySolved
+      )
+    );
+  } catch (error) {
+    if (error instanceof Error) {
+      res.status(400).json({ message: error.message });
+    } else {
+      res.status(400).json({ message: "An unknown error occurred" });
+    }
+  }
+};
 
 export const updateExercise = async (
   req: AuthenticatedRequest,
@@ -177,7 +339,7 @@ export const updateExercise = async (
     }
 
     const vorbereitet = correctOrderBeimAendern(
-      { ...(req.body as Record<string, unknown>) },
+      ohneScoreZaehler({ ...(req.body as Record<string, unknown>) }),
       vorhanden,
     );
     if (!vorbereitet.ok) {
@@ -283,6 +445,9 @@ export const deleteExercise = async (
       return;
     }
 
+    await ExerciseScore.deleteMany({
+      exercise: new Types.ObjectId(String(vorhanden._id)),
+    });
     await Exercise.findByIdAndDelete(req.params.id);
     res.json({ message: "Exercise deleted" });
   } catch (error) {

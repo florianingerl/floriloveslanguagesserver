@@ -143,6 +143,18 @@ export interface IExercise extends IBaseModel {
   // A boolean expression that calls the function, e.g.
   // "max([7,9,4]) == 9 && max([3,2,1]) == 3".
   testcases?: string;
+  tried: number;
+  correctlySolved: number;
+}
+
+export interface IExerciseScore {
+  _id?: Types.ObjectId;
+  user: Types.ObjectId;
+  exercise: Types.ObjectId;
+  tried: number;
+  correctlySolved: number;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export interface IUser extends IBaseModel {
@@ -357,9 +369,41 @@ const ExerciseSchema: Schema = new Schema({
   // A boolean expression that must evaluate to true, e.g.
   // "max([7,9,4]) == 9 && max([3,2,1]) == 3".
   testcases: { type: String, required: false },
+  tried: {
+    type: Number,
+    default: 0,
+    min: 0,
+    validate: { validator: Number.isInteger, message: "tried must be an integer" },
+  },
+  correctlySolved: {
+    type: Number,
+    default: 0,
+    min: 0,
+    validate: { validator: Number.isInteger, message: "correctlySolved must be an integer" },
+  },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 });
+
+const ExerciseScoreSchema: Schema = new Schema({
+  user: { type: Types.ObjectId, ref: "User", required: true },
+  exercise: { type: Types.ObjectId, ref: "Exercise", required: true },
+  tried: {
+    type: Number,
+    default: 0,
+    min: 0,
+    validate: { validator: Number.isInteger, message: "tried must be an integer" },
+  },
+  correctlySolved: {
+    type: Number,
+    default: 0,
+    min: 0,
+    validate: { validator: Number.isInteger, message: "correctlySolved must be an integer" },
+  },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now },
+});
+ExerciseScoreSchema.index({ user: 1, exercise: 1 }, { unique: true });
 
 
 // User Schema
@@ -391,6 +435,10 @@ const UserSchema: Schema = new Schema({
 // Export the models
 const Topic: Model<ITopic> = connection.model<ITopic>("Topic", TopicSchema );
 const Exercise: Model<IExercise> = connection.model<IExercise>("Exercise", ExerciseSchema);
+const ExerciseScore: Model<IExerciseScore> = connection.model<IExerciseScore>(
+  "ExerciseScore",
+  ExerciseScoreSchema
+);
 const User: Model<IUser> = connection.model<IUser>("User", UserSchema);
 const Dict: Model<IDict> = connection.model<IDict>("Dict", DictSchema);
 const DictPref : Model<IDictPref> = connection.model<IDictPref>("DictPref", DictPrefSchema );
@@ -414,4 +462,4 @@ const Whiteboard: Model<IWhiteboard> = connection.model<IWhiteboard>(
 );
 
 
-export { Exercise, User, Topic, Dict, DictPref, Quiz, Book, BookStore, School, UploadedImage, Whiteboard };
+export { Exercise, ExerciseScore, User, Topic, Dict, DictPref, Quiz, Book, BookStore, School, UploadedImage, Whiteboard };

@@ -16,6 +16,8 @@ import {
   deleteExercise,
   getAllExercises,
   getExerciseById,
+  getExerciseScore,
+  recordExerciseScore,
   updateExercise,
   validateProgrammingExercise,
 } from "./src/controllers/TimeIT/ExerciseController";
@@ -70,7 +72,9 @@ import {
   uploadImage,
 } from "./src/controllers/TimeIT/ImageController";
 
-import authMiddleware from "./src/middleware/authMiddleware";
+import authMiddleware, {
+  optionalAuthMiddleware,
+} from "./src/middleware/authMiddleware";
 
 const router = express.Router();
 
@@ -138,6 +142,12 @@ router.post("/api/exercise", authMiddleware, createExercise);
 router.get("/api/exercise", getAllExercises );
 router.get("/api/exercise/:id", getExerciseById);
 router.post("/api/exercise/:id/validate", validateProgrammingExercise);
+router.get("/api/exercise/:id/score", optionalAuthMiddleware, getExerciseScore);
+router.post(
+  "/api/exercise/:id/score",
+  optionalAuthMiddleware,
+  recordExerciseScore
+);
 router.put("/api/exercise/:id", authMiddleware, updateExercise);
 router.delete("/api/exercise/:id", authMiddleware, deleteExercise);
 // Quizze: angelegt werden vor allem die Buch-Quizze, gelesen werden sie fuer

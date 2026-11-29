@@ -1,6 +1,11 @@
 import { Response } from "express";
 import { Types } from "mongoose";
-import { Exercise, Quiz, Topic } from "../../models/LanguageLearningModel";
+import {
+  Exercise,
+  ExerciseScore,
+  Quiz,
+  Topic,
+} from "../../models/LanguageLearningModel";
 import { AuthenticatedRequest } from "./AuthController";
 import {
   besitzer as besitzerVon,
@@ -184,6 +189,10 @@ export const deleteTopic = async (
       return;
     }
 
+    const aufgabenIds = aufgaben.map(
+      (aufgabe) => new Types.ObjectId(String(aufgabe._id))
+    );
+    await ExerciseScore.deleteMany({ exercise: { $in: aufgabenIds } });
     const geloeschteAufgaben = await Exercise.deleteMany(filter);
     await Topic.deleteMany({ _id: { $in: themaIds } });
     res.json({

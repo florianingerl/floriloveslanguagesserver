@@ -29,4 +29,25 @@ const authMiddleware = (
   }
 };
 
+export const optionalAuthMiddleware = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void => {
+  const token = req.header("x-auth-token");
+
+  if (!token) {
+    next();
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, dbConfig.JWT_SECRET) as DecodedToken;
+    req.user = decoded;
+    next();
+  } catch (err) {
+    res.status(401).json({ message: "Token is not valid" });
+  }
+};
+
 export default authMiddleware;
