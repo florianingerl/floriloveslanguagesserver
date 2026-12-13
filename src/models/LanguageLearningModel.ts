@@ -38,6 +38,12 @@ export interface IWordOrderSentence {
   sentence: string;
 }
 
+// Eine Uebersetzungs-Aufgabe: ein Satz und seine Uebersetzung/Loesung.
+export interface ITranslationExercise {
+  sentence: string;
+  translation: string;
+}
+
 export interface ITopic extends IBaseModel {
   // Sprache oder Fach, z.B. "deutsch" oder "Mathematik". Das Feld heisst
   // bewusst "subject" (nicht "language").
@@ -136,6 +142,8 @@ export interface IExercise extends IBaseModel {
   guessedSentences?: ITwoPartSentences[];
   // word order
   wordorder?: IWordOrderSentence;
+  // translation
+  translation?: ITranslationExercise;
   correctOrderSentences?: string[];
   // programming
   programminglanguage?: string;
@@ -280,6 +288,15 @@ const WordOrderSentenceSchema: Schema = new Schema(
   { _id: false },
 );
 
+// Eine Uebersetzungs-Aufgabe: der zu uebersetzende Satz und die Loesung.
+const TranslationExerciseSchema: Schema = new Schema(
+  {
+    sentence: { type: String, required: true },
+    translation: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const QuizSchema: Schema = new Schema({
   website: { type: String, required: true, index: true },
   book: { type: Types.ObjectId, ref: "Book", required: false },
@@ -336,7 +353,7 @@ const TopicSchema : Schema = new Schema({
 const ExerciseSchema: Schema = new Schema({
   quiz: { type: Types.ObjectId, ref: "Quiz", required: true, index: true },
   subject: { type: String, required: false, index: true },
-  type: { type: String, required: true, enum: ["gapText", "multipleChoice", "matching", "wordOrder", "programming", "correctOrder"] },
+  type: { type: String, required: true, enum: ["gapText", "multipleChoice", "matching", "wordOrder", "programming", "correctOrder", "translation"] },
   imageUrl: { type: String, required: true },
   imageJsonUrl: { type: String, required: false },
   // Ein Absatz kann auch ohne Topic gespeichert werden (z.B. die Aufgabe eines
@@ -358,6 +375,8 @@ const ExerciseSchema: Schema = new Schema({
   guessedSentences: { type: [TwoPartSentencesSchema], required: false },
   // word order: der Satz, den der Benutzer rekonstruieren muss.
   wordorder: { type: WordOrderSentenceSchema, required: false },
+  // translation: der zu uebersetzende Satz und seine Loesung.
+  translation: { type: TranslationExerciseSchema, required: false },
   correctOrderSentences: { type: [String], required: false },
   // programming: language, solution/signature and test cases.
   programminglanguage: {

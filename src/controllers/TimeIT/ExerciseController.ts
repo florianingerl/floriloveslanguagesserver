@@ -104,15 +104,81 @@ function correctOrderBeimAendern(
   return { ok: true, daten: vorbereitet };
 }
 
+function translationBeimAnlegen(
+  daten: Record<string, unknown>,
+): PrepareResult {
+  const vorbereitet = { ...daten };
+  if (vorbereitet.type !== "translation") {
+    delete vorbereitet.translation;
+    return { ok: true, daten: vorbereitet };
+  }
+  const roh = vorbereitet.translation;
+  if (typeof roh !== "object" || roh === null || Array.isArray(roh)) {
+    return { ok: false, message: "A translation exercise needs a sentence and a translation." };
+  }
+  const sentence = (roh as { sentence?: unknown }).sentence;
+  const translation = (roh as { translation?: unknown }).translation;
+  if (
+    typeof sentence !== "string" ||
+    !sentence.trim() ||
+    typeof translation !== "string" ||
+    !translation.trim()
+  ) {
+    return { ok: false, message: "A translation exercise needs a sentence and a translation." };
+  }
+  vorbereitet.translation = { sentence: sentence.trim(), translation: translation.trim() };
+  return { ok: true, daten: vorbereitet };
+}
+
+function translationBeimAendern(
+  daten: Record<string, unknown>,
+  vorhanden: IExercise,
+): PrepareResult {
+  const vorbereitet = { ...daten };
+  const effektiverTyp = vorbereitet.type ?? vorhanden.type;
+  if (effektiverTyp === "translation") {
+    const roh =
+      vorbereitet.translation !== undefined ? vorbereitet.translation : vorhanden.translation;
+    if (typeof roh !== "object" || roh === null || Array.isArray(roh)) {
+      return { ok: false, message: "A translation exercise needs a sentence and a translation." };
+    }
+    const sentence = (roh as { sentence?: unknown }).sentence;
+    const translation = (roh as { translation?: unknown }).translation;
+    if (
+      typeof sentence !== "string" ||
+      !sentence.trim() ||
+      typeof translation !== "string" ||
+      !translation.trim()
+    ) {
+      return { ok: false, message: "A translation exercise needs a sentence and a translation." };
+    }
+    vorbereitet.translation = { sentence: sentence.trim(), translation: translation.trim() };
+    return { ok: true, daten: vorbereitet };
+  }
+  if (vorhanden.type === "translation" || "translation" in vorbereitet) {
+    delete vorbereitet.translation;
+    vorbereitet.$unset = {
+      ...((vorbereitet.$unset as Record<string, unknown>) ?? {}),
+      translation: "",
+    };
+  }
+  return { ok: true, daten: vorbereitet };
+}
+
 // controllers/userController.js
 export const createExercise = async (
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> => {
   try {
-    const vorbereitet = correctOrderBeimAnlegen(
+    let vorbereitet = correctOrderBeimAnlegen(
       ohneScoreZaehler({ ...(req.body as Record<string, unknown>) })
     );
+    if (!vorbereitet.ok) {
+      res.status(400).json({ message: vorbereitet.message });
+      return;
+    }
+    vorbereitet = translationBeimAnlegen(vorbereitet.daten);
     if (!vorbereitet.ok) {
       res.status(400).json({ message: vorbereitet.message });
       return;
@@ -338,10 +404,15 @@ export const updateExercise = async (
       return;
     }
 
-    const vorbereitet = correctOrderBeimAendern(
+    let vorbereitet = correctOrderBeimAendern(
       ohneScoreZaehler({ ...(req.body as Record<string, unknown>) }),
       vorhanden,
     );
+    if (!vorbereitet.ok) {
+      res.status(400).json({ message: vorbereitet.message });
+      return;
+    }
+    vorbereitet = translationBeimAendern(vorbereitet.daten, vorhanden);
     if (!vorbereitet.ok) {
       res.status(400).json({ message: vorbereitet.message });
       return;
