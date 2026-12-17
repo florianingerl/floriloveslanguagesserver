@@ -17,6 +17,7 @@ import {
   getAllExercises,
   getExerciseById,
   getExerciseScore,
+  getExerciseScores,
   recordExerciseScore,
   updateExercise,
   validateProgrammingExercise,
@@ -140,6 +141,7 @@ router.put("/api/topic/:id", authMiddleware, updateTopic);
 router.delete("/api/topic/:id", authMiddleware, deleteTopic );
 router.post("/api/exercise", authMiddleware, createExercise);
 router.get("/api/exercise", getAllExercises );
+router.get("/api/exercise/scores", optionalAuthMiddleware, getExerciseScores);
 router.get("/api/exercise/:id", getExerciseById);
 router.post("/api/exercise/:id/validate", validateProgrammingExercise);
 router.get("/api/exercise/:id/score", optionalAuthMiddleware, getExerciseScore);

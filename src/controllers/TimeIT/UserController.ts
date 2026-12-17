@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { Response } from "express";
-import { User } from "../../models/LanguageLearningModel";
+import { ExerciseOrder, User } from "../../models/LanguageLearningModel";
 import { mailConfigured, sendMail } from "../../mails/mailer";
 import {
   CODE_GUELTIGKEIT_MS,
@@ -12,6 +12,10 @@ import {
 import { AuthenticatedRequest } from "./AuthController";
 
 const ERLAUBTE_BENUTZERFELDER = ["name", "email", "quizSettings"] as const;
+
+function istExerciseOrder(wert: unknown): wert is ExerciseOrder {
+  return wert === "neverTriedFirst" || wert === "random" || wert === "created";
+}
 
 function erstelleVerifizierung(): {
   hash: string;
@@ -147,10 +151,21 @@ export const updateUser = async (
     }
     if (body.quizSettings && typeof body.quizSettings === "object") {
       const einstellungen = body.quizSettings as Record<string, unknown>;
+      const neueEinstellungen: {
+        gapReadMode?: "gap" | "whole";
+        exerciseOrder?: ExerciseOrder;
+      } = { ...(existierenderBenutzer.quizSettings ?? {}) };
+      let einstellungenGeaendert = false;
       if (einstellungen.gapReadMode === "gap" || einstellungen.gapReadMode === "whole") {
-        aktualisierung.quizSettings = {
-          gapReadMode: einstellungen.gapReadMode,
-        };
+        neueEinstellungen.gapReadMode = einstellungen.gapReadMode;
+        einstellungenGeaendert = true;
+      }
+      if (istExerciseOrder(einstellungen.exerciseOrder)) {
+        neueEinstellungen.exerciseOrder = einstellungen.exerciseOrder;
+        einstellungenGeaendert = true;
+      }
+      if (einstellungenGeaendert) {
+        aktualisierung.quizSettings = neueEinstellungen;
       }
     }
 

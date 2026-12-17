@@ -165,6 +165,8 @@ export interface IExerciseScore {
   updatedAt?: Date;
 }
 
+export type ExerciseOrder = "neverTriedFirst" | "random" | "created";
+
 export interface IUser extends IBaseModel {
   name: string;
   email: string;
@@ -179,6 +181,7 @@ export interface IUser extends IBaseModel {
   verificationExpiresAt?: Date;
   quizSettings?: {
     gapReadMode?: "gap" | "whole";
+    exerciseOrder?: ExerciseOrder;
   };
 }
 
@@ -440,9 +443,14 @@ const UserSchema: Schema = new Schema({
   quizSettings: {
     type: {
       gapReadMode: { type: String, enum: ["gap", "whole"], default: "gap" },
+      exerciseOrder: {
+        type: String,
+        enum: ["neverTriedFirst", "random", "created"],
+        default: "random",
+      },
     },
     required: false,
-    default: { gapReadMode: "gap" },
+    default: { gapReadMode: "gap", exerciseOrder: "random" },
   },
   // tags: [{ type: mongoose.Schema.Types.ObjectId, ref: "Tag" }],
   createdAt: { type: Date, default: Date.now },

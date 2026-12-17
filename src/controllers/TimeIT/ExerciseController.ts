@@ -11,8 +11,10 @@ import { runProgrammingExercise } from "../../helpers/programmingRunner";
 import { validateCorrectOrderSentences } from "../../helpers/correctOrderValidation";
 import {
   exerciseScoreResponse,
+  ExerciseScoreResponse,
   pruefeScoreEingabe,
 } from "../../helpers/exerciseScore";
+import { pruefeExerciseScoreIds } from "../../helpers/exerciseScores";
 
 // Eine quiz-Angabe kann eine 24-stellige Mongo-Id sein (neu) oder das Fach
 // eines Website-Quizzes (alt, z.B. "deutsch"). Aus dem Fach wird die Id des
@@ -303,6 +305,82 @@ export const getExerciseScore = async (
         userCorrectlySolved
       )
     );
+  } catch (error) {
+    if (error instanceof Error) {
+      res.status(400).json({ message: error.message });
+    } else {
+      res.status(400).json({ message: "An unknown error occurred" });
+    }
+  }
+};
+
+interface GlobalScoreRow {
+  _id?: Types.ObjectId | string;
+  tried?: number;
+  correctlySolved?: number;
+}
+
+interface UserScoreRow {
+  exercise?: Types.ObjectId | string;
+  tried?: number;
+  correctlySolved?: number;
+}
+
+export const getExerciseScores = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  try {
+    const ergebnis = pruefeExerciseScoreIds(req.query.ids);
+    if (!ergebnis.ok) {
+      res.status(400).json({ message: ergebnis.message });
+      return;
+    }
+    if (ergebnis.ids.length === 0) {
+      res.json({});
+      return;
+    }
+
+    const exercises = await Exercise.find({ _id: { $in: ergebnis.ids } })
+      .select("tried correctlySolved")
+      .lean() as GlobalScoreRow[];
+    const userId = req.user?.id;
+    const userObjectId =
+      userId && Types.ObjectId.isValid(userId)
+        ? new Types.ObjectId(userId)
+        : null;
+    const userScores = userObjectId
+      ? await ExerciseScore.find({
+          user: userObjectId,
+          exercise: { $in: ergebnis.ids },
+        })
+          .select("exercise tried correctlySolved")
+          .lean() as UserScoreRow[]
+      : [];
+
+    const globalNachId = new Map<string, GlobalScoreRow>();
+    for (const exercise of exercises) {
+      if (exercise._id) globalNachId.set(String(exercise._id), exercise);
+    }
+    const benutzerNachId = new Map<string, UserScoreRow>();
+    for (const score of userScores) {
+      if (score.exercise) benutzerNachId.set(String(score.exercise), score);
+    }
+
+    const antwort: Record<string, ExerciseScoreResponse> = {};
+    for (const id of ergebnis.ids) {
+      const schluessel = String(id);
+      const exercise = globalNachId.get(schluessel);
+      if (!exercise) continue;
+      const score = benutzerNachId.get(schluessel);
+      antwort[schluessel] = exerciseScoreResponse(
+        exercise.tried,
+        exercise.correctlySolved,
+        score?.tried,
+        score?.correctlySolved
+      );
+    }
+    res.json(antwort);
   } catch (error) {
     if (error instanceof Error) {
       res.status(400).json({ message: error.message });
