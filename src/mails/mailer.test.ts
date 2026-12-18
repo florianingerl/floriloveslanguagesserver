@@ -37,6 +37,9 @@ function runTests(): void {
 
     process.env.RESEND_API_KEY = "re_test";
     process.env.RESEND_FROM = "Frag Florian <noreply@example.com>";
+    assert.strictEqual(activeMailProvider(), "resend");
+
+    process.env.MAIL_VERIFICATION_PROVIDER = "gmail";
     assert.strictEqual(activeMailProvider(), "gmail");
 
     process.env.MAIL_VERIFICATION_PROVIDER = "resend";

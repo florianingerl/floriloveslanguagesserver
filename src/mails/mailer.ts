@@ -6,13 +6,13 @@ export type MailProvider = "resend" | "gmail";
 
 export function activeMailProvider(): MailProvider | null {
   const preference = (
-    process.env.MAIL_VERIFICATION_PROVIDER || "gmail"
+    process.env.MAIL_VERIFICATION_PROVIDER || ""
   ).toLowerCase();
 
   if (preference === "gmail" && gmailKonfiguriert()) return "gmail";
   if (preference === "resend" && resendConfigured()) return "resend";
-  if (gmailKonfiguriert()) return "gmail";
   if (resendConfigured()) return "resend";
+  if (gmailKonfiguriert()) return "gmail";
   return null;
 }
 
