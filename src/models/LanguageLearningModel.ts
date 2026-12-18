@@ -151,6 +151,7 @@ export interface IExercise extends IBaseModel {
   // A boolean expression that calls the function, e.g.
   // "max([7,9,4]) == 9 && max([3,2,1]) == 3".
   testcases?: string;
+  handcrafted?: boolean;
   tried: number;
   correctlySolved: number;
 }
@@ -366,6 +367,7 @@ const ExerciseSchema: Schema = new Schema({
   school: { type: Types.ObjectId, ref: "School", required: false },
   // Wer die Aufgabe angelegt hat. Nur dieser Benutzer darf sie aendern oder loeschen.
   user: { type: Types.ObjectId, ref: "User", required: false, index: true },
+  handcrafted: { type: Boolean, required: false, default: true, index: true },
   questionOrInstruction: { type: String, required: false },
   gapText: { type: String, required: false },
   questionEn: { type: String, required: false },

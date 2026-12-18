@@ -190,6 +190,7 @@ export const createExercise = async (
     const quiz = await Quiz.findById(quizId);
     const exercise = await Exercise.create({
       ...daten,
+      handcrafted: true,
       quiz: quizId,
       subject: daten.subject ?? quiz?.subject,
       // Der Besitzer kommt immer aus dem Token, nie aus dem Request-Body.
@@ -500,7 +501,7 @@ export const updateExercise = async (
 
     const exercise = await Exercise.findByIdAndUpdate(
       req.params.id,
-      { ...daten, user: besitzerVon(req, vorhanden.user) },
+      { ...daten, handcrafted: true, user: besitzerVon(req, vorhanden.user) },
       {
         new: true,
         runValidators: true,
