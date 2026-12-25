@@ -10,6 +10,7 @@ import initDB from "./src/helpers/initDB";
 import { attachThreeInARow } from "./src/threeInARow/socket";
 import { attachBookCollaboration } from "./src/bookCollaboration/socket";
 import { attachWhiteboard } from "./src/whiteboard/socket";
+import { attachQuizCollaboration } from "./src/quizCollaboration/socket";
 import {
   starteMailResponder,
   stoppeMailResponder,
@@ -76,6 +77,7 @@ const io = new SocketServer(httpServer, {
 attachThreeInARow(io);
 attachBookCollaboration(io);
 attachWhiteboard(io);
+attachQuizCollaboration(io);
 
 httpServer.listen(PORT, async () => {
   // await testDB();
