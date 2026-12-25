@@ -162,7 +162,34 @@ export function attachQuizCollaboration(socketServer: Server): void {
         rememberSocket(socket, session.id, clientId);
         ack?.({ sessionId: session.id, hostClientId: session.hostClientId, snapshot: snapshotOf(session), participants: publicParticipants(session.participants) });
         broadcastParticipants(session);
+        socket.to(session.id).emit("quizsession:state-request", { sessionId: session.id });
       } catch (err) { console.error(err); ack?.({ error: "Could not join session." }); }
+    });
+
+    socket.on("quizsession:state-push", (payload: { sessionId?: string; clientId?: string; fields?: Record<string, unknown>; text?: Record<string, QuizTextState> }, ack?: Ack) => {
+      const session = findSession(payload?.sessionId);
+      if (!session) return ack?.({ error: "Session not found." });
+      const clientId = normId(payload?.clientId, 80);
+      if (!getParticipant(session, socket, clientId)) return ack?.({ error: "Not a participant." });
+      if (session.hostClientId !== clientId) return ack?.({ error: "Only the host can publish the session state." });
+      if (payload?.fields && typeof payload.fields === "object") {
+        for (const [k, v] of Object.entries(payload.fields).slice(0, 1000)) {
+          session.fields[normId(k, 200)] = v;
+        }
+      }
+      if (payload?.text && typeof payload.text === "object") {
+        for (const [k, v] of Object.entries(payload.text).slice(0, 500)) {
+          const id = normId(k, 200);
+          const value = typeof (v as any)?.value === "string" ? (v as any).value.slice(0, 20000) : "";
+          const prev = session.text[id] ?? { value: "", rev: 0 };
+          const revRaw = Number((v as any)?.rev ?? 0);
+          const rev = Number.isFinite(revRaw) && revRaw >= 0 ? Math.floor(revRaw) : prev.rev;
+          session.text[id] = { value, rev: value === prev.value ? prev.rev : Math.max(rev, prev.rev + 1) };
+        }
+      }
+      session.updatedAt = Date.now();
+      socketServer.to(session.id).emit("quizsession:state", { sessionId: session.id, fields: session.fields, text: session.text });
+      ack?.({});
     });
 
     socket.on("quizsession:action", (payload: { sessionId?: string; clientId?: string; action?: QuizSessionAction }, ack?: Ack) => {
