@@ -172,6 +172,7 @@ export function attachQuizCollaboration(socketServer: Server): void {
       const clientId = normId(payload?.clientId, 80);
       if (!getParticipant(session, socket, clientId)) return ack?.({ error: "Not a participant." });
       if (session.hostClientId !== clientId) return ack?.({ error: "Only the host can publish the session state." });
+      console.log(`[quizCollab] state-push session=${session.id} host=${clientId} fields=${Object.keys(payload?.fields ?? {}).length} text=${Object.keys(payload?.text ?? {}).length}`);
       if (payload?.fields && typeof payload.fields === "object") {
         for (const [k, v] of Object.entries(payload.fields).slice(0, 1000)) {
           session.fields[normId(k, 200)] = v;
@@ -188,7 +189,7 @@ export function attachQuizCollaboration(socketServer: Server): void {
         }
       }
       session.updatedAt = Date.now();
-      socketServer.to(session.id).emit("quizsession:state", { sessionId: session.id, fields: session.fields, text: session.text });
+      socket.to(session.id).emit("quizsession:state", { sessionId: session.id, fields: session.fields, text: session.text });
       ack?.({});
     });
 
